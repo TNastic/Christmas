@@ -139,6 +139,56 @@
   const tree = document.querySelector('xmas-tree');
   const button = (action) => tree?.querySelector('[data-action="' + action + '"]');
   const pressed = (action) => button(action)?.getAttribute('aria-pressed') === 'true';
+
+  // Keep the visitor controls focused on the tree, photos, music, and sharing.
+  const toolbar = tree?.querySelector('.toolbar');
+  const sound = tree?.querySelector('#xmas-sound');
+  const settingsMenu = tree?.querySelector('#xmas-settings');
+  if (toolbar) {
+    const uploadInput = tree.querySelector('[data-upload-input]');
+    const uploadButton = tree.querySelector('[data-action="upload"]');
+
+    tree.querySelectorAll('[data-action="gesture"], [data-action="lens"], [data-action="clean"], .lens, .peek, .writer, .focus-bar').forEach((element) => element.remove());
+    tree.querySelector('[data-more]')?.remove();
+    sound?.querySelector('[data-action="effects"]')?.remove();
+    sound?.querySelector('[data-action="default-track"]')?.remove();
+    settingsMenu?.remove();
+    if (uploadInput) uploadInput.accept = 'image/*';
+    uploadButton?.setAttribute('aria-label', '上传照片');
+
+    if (!toolbar.querySelector('[data-theme-open]')) {
+      const themeButton = document.createElement('button');
+      themeButton.type = 'button';
+      themeButton.className = 'pill';
+      themeButton.dataset.themeOpen = '';
+      themeButton.setAttribute('data-astro-cid-h63hbiql', '');
+      themeButton.textContent = '主题';
+      const soundButton = toolbar.querySelector('[popovertarget="xmas-sound"]');
+      toolbar.insertBefore(themeButton, soundButton ?? null);
+    }
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .dock { position: fixed !important; inset: 18px 18px auto auto !important; z-index: 20 !important; }
+      .toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: min(94vw, 650px); }
+      .toolbar > .pill { min-height: 42px; padding: 0 14px; background: rgba(8, 16, 13, .72); border: 1px solid rgba(232, 215, 166, .32); backdrop-filter: blur(14px); }
+      .toolbar > [data-action="mode"] { order: -1; }
+      @media (max-width: 520px) {
+        .dock { inset: 12px 10px auto 10px !important; }
+        .toolbar { justify-content: flex-end; max-width: none; gap: 6px; }
+        .toolbar > .pill { min-height: 40px; padding: 0 11px; font-size: 13px; }
+      }
+    `;
+    document.head.append(style);
+  }
+
+  const startMusicFromScene = (event) => {
+    if (!(event.target instanceof Element) || event.target.closest('.toolbar, [popover]')) return;
+    tree.removeEventListener('pointerdown', startMusicFromScene);
+    if (!pressed('music')) button('music')?.click();
+  };
+  tree?.addEventListener('pointerdown', startMusicFromScene);
+
   const treeReady = () =>
     new Promise((ok) => {
       if (!tree) return;
@@ -340,7 +390,17 @@
   async function shareLink() {
     note('正在上传这棵树', true);
     const gift = await pack();
-    if (!gift) return note('先挂上照片或写一句祝福再分享');
+    if (!gift) {
+      const url = location.origin + location.pathname;
+      try {
+        await navigator.clipboard.writeText(url);
+        note('站点链接已复制');
+      } catch {
+        note('复制站点链接分享给好友', false);
+        prompt('复制这个链接发给对方', url);
+      }
+      return;
+    }
     const body = JSON.stringify(gift);
     if (body.length > SHARE_LIMIT) return note('照片和视频太大了，去掉几个再分享');
     const response = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body });

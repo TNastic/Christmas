@@ -47,7 +47,7 @@ function emit(name, extension, bytes) {
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 10);
   const file = `${name}.${hash}${extension}`;
   writeFileSync(join(ASSETS, file), bytes);
-  return `/assets/${file}`;
+  return `assets/${file}`;
 }
 
 /** 单文件拆成网页版：页面只留结构、样式与入口脚本，大件按需从 assets/ 取 */

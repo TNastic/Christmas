@@ -2,7 +2,7 @@
 // 静态文件由 nginx 直接发，这里只管 /api/share，见 server/nginx.conf
 import { createServer } from 'node:http';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { onRequestPost } from '../functions/api/share.js';
 import { onRequestGet } from '../functions/api/share/[id].js';
@@ -10,6 +10,17 @@ import { json } from '../lib/gift.js';
 
 const DATA = process.env.DATA_DIR ?? 'data';
 const PORT = Number(process.env.PORT ?? 8787);
+const PUBLIC = resolve(import.meta.dirname, '../public');
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.lzma': 'application/octet-stream',
+};
 
 /** 与 R2 绑定同样的 put / get，键就是相对 DATA 的路径；先写临时文件再改名，读的人不会读到半份 */
 const env = {
@@ -44,7 +55,28 @@ async function route(req) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'method-not-allowed' }, 405);
     return onRequestGet({ params: { id: match[1] }, env });
   }
-  return json({ error: 'not-found' }, 404);
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'method-not-allowed' }, 405);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return json({ error: 'bad-request' }, 400);
+  }
+  const file = resolve(PUBLIC, `.${pathname === '/' ? '/index.html' : pathname}`);
+  if (file !== PUBLIC && !file.startsWith(PUBLIC + sep)) return json({ error: 'not-found' }, 404);
+  try {
+    const bytes = await readFile(file);
+    const immutable = pathname.startsWith('/assets/');
+    return new Response(bytes, {
+      headers: {
+        'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+        'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+      },
+    });
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'EISDIR') return json({ error: 'not-found' }, 404);
+    throw error;
+  }
 }
 
 const server = createServer(async (req, res) => {

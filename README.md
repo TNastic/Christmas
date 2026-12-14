@@ -30,7 +30,7 @@
 - `functions/api/share.js`：`POST /api/share`，收下礼物存进 R2，返回编号
 - `functions/api/share/[id].js`：`GET /api/share/<编号>`，取回礼物
 - `lib/gift.js`：礼物的大小上限（30 MB）、条数上限（24）与字段校验
-- `server/server.mjs`：在自己的服务器上跑上面两个接口，与 Cloudflare 共用同一份处理函数，礼物存在本地磁盘
+- `server/server.mjs`：在自己的服务器上托管静态页面与分享接口，与 Cloudflare 共用同一份处理函数，礼物存在本地磁盘
 - `server/nginx.conf`：自己服务器上的 nginx 站点配置：静态文件、缓存、限流、转发接口
 - `scripts/deploy-server.sh`：部署到自己的服务器
 
@@ -40,8 +40,14 @@
 - `npm run build`：生成 `public/`
 - `npm run dev`：构建并本机运行，R2 用本地模拟，http://localhost:8788
 - `npm run deploy`：部署到 Cloudflare Pages
-- `npm run serve`：只跑分享接口，http://localhost:8787
+- `npm run serve`：本地托管页面与分享接口，先运行 `npm run build`，然后打开 http://localhost:8787
 - `npm run deploy:server`：部署到自己的服务器
+
+## 部署到 GitHub Pages
+
+仓库 `TNastic/Christmas` 已配置 GitHub Actions 工作流：向 `main` 推送后，会运行 `npm run build` 并发布 `public/`。首次使用时，在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。发布地址为 `https://tnastic.github.io/Christmas/`。
+
+GitHub Pages 托管静态页面，不运行 `server/server.mjs`。圣诞树、散开、访客上传照片和自定义音乐可在网页端使用；每位访客的数据保存在自己的浏览器里。需要服务器 API 才能分享访客创建的礼物链接。
 
 ## 部署到自己的服务器
 
