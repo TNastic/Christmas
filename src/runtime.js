@@ -18,7 +18,7 @@
   // 网页版拆开加载，分享文件时改取完整的单文件 /offline.html
   const source = online ? null : '<!DOCTYPE html>' + document.documentElement.outerHTML;
   const offline = async () => {
-    const response = await fetch('/offline.html');
+    const response = await fetch(new URL('offline.html', location.href));
     if (!response.ok) throw new Error('单文件取不到 ' + response.status);
     return response.text();
   };
@@ -405,6 +405,17 @@
     if (body.length > SHARE_LIMIT) return note('照片和视频太大了，去掉几个再分享');
     const response = await fetch('/api/share', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
     if (response.status === 413) return note('照片和视频太大了，去掉几个再分享');
+    if (response.status === 404) {
+      const url = location.origin + location.pathname;
+      try {
+        await navigator.clipboard.writeText(url);
+        note('站点链接已复制；照片和音乐保存在各自浏览器');
+      } catch {
+        note('复制站点链接分享给好友', false);
+        prompt('复制这个链接发给对方', url);
+      }
+      return;
+    }
     if (!response.ok) throw new Error('上传失败 ' + response.status);
     const { id } = await response.json();
     const url = location.origin + '/?g=' + id;
